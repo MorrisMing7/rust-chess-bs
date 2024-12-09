@@ -153,7 +153,7 @@
         } else {
             if (chosenCanMove.has(e.target.id)) {
                 let ele = chosenCanMove.get(e.target.id);
-                httpProcess(baseUrl + "/game/" + gameId + "/move/" + chosenPiece.id + "/" + e.target.id, "POST", undefined, (data) => {
+                httpProcess(`/game/move/${gameId}/${chosenPiece.id}/${e.target.id}`, "POST", undefined, (data) => {
                     paintChessInfo(data);
                 });
             } else {

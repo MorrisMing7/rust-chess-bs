@@ -1,7 +1,13 @@
-use std::fs::{self, File};
+use std::{
+    fs::{self},
+    sync::Arc,
+};
 
-use actix_web::{get, web, App, HttpRequest, HttpResponse, HttpServer, Responder, Result};
-use chess_rust::Board;
+use actix_web::{
+    get, post, web, App, HttpRequest, HttpResponse, HttpServer, Responder, Result,
+};
+use chess_rust::{Board, ChessGame};
+use dashmap::DashMap;
 use serde::Serialize;
 async fn greet(req: HttpRequest) -> impl Responder {
     let name = req.match_info().get("name").unwrap_or("World");
@@ -23,33 +29,70 @@ async fn index() -> impl Responder {
 }
 #[derive(Serialize)]
 struct BaseResp<'a, T: 'a> {
-    data: T,
+    data: Option<T>,
     code: &'a str,
     msg: &'a str,
 }
 impl<'a, T> BaseResp<'a, T> {
     fn new(t: T) -> Self {
         BaseResp {
-            data: t,
+            data: Some(t),
             code: "200",
             msg: "",
         }
     }
+    fn error(c: &'a str, m: &'a str) -> Self {
+        BaseResp {
+          data:None,
+          code:c,msg:m
+        }
+    }
 }
+type ChessGames = Arc<DashMap<i32, ChessGame>>;
 #[get("/game/{id}")]
-async fn get_game_board_info(path: web::Path<i32>) -> Result<impl Responder> {
+async fn get_game_board_info(
+    path: web::Path<i32>,
+    board_data: web::Data<ChessGames>,
+) -> Result<impl Responder> {
     let id = path.to_le();
     println!("get Game: {}", id);
-    Ok(web::Json(BaseResp::new(Board::new().to_view_map())))
+    if let Some(board) = board_data.get(&id) {
+        Ok(web::Json(BaseResp::new(board.value().to_view_map())))
+    } else {
+        board_data.insert(id, ChessGame::new());
+        Ok(web::Json(BaseResp::new(Board::new().to_view_map())))
+    }
+}
+
+#[post("/game/move/{id}/{xy}/{xy2}")]
+async fn move_piece(
+    path_v: web::Path<(i32, String, String)>,
+    board_data: web::Data<ChessGames>,
+) ->impl Responder {
+    let (id, from_p, to_p) = path_v.into_inner();
+    println!("Game move: {}", id);
+    if let Some(mut board) = board_data.get_mut(&id) {
+        match board.value_mut().move_p(from_p, to_p){
+            Ok(t) => return web::Json(BaseResp::new(t)),
+            Err(_) => todo!(),
+        };
+    } else {
+        board_data.insert(id, ChessGame::new());
+        return web::Json(BaseResp::error("400","无此对局"));
+    }
 }
 
 #[actix_web::main]
 async fn main() -> std::io::Result<()> {
-    HttpServer::new(|| {
+    println!("app running");
+    let board_data: ChessGames = Arc::new(DashMap::new());
+    HttpServer::new(move || {
         App::new()
+            .app_data(web::Data::new(board_data.clone()))
             .route("/greet/{name}", web::get().to(greet))
             .route("/", web::get().to(index))
             .service(get_game_board_info)
+            .service(move_piece)
     })
     .bind("127.0.0.1:21211")?
     .run()
