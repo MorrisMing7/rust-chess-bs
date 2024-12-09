@@ -6,7 +6,8 @@ use std::{
 use actix_web::{
     get, post, web, App, HttpRequest, HttpResponse, HttpServer, Responder, Result,
 };
-use chess_rust::{Board, ChessGame};
+ 
+use chess_rust::chess_game::ChessGame;
 use dashmap::DashMap;
 use serde::Serialize;
 async fn greet(req: HttpRequest) -> impl Responder {
@@ -60,7 +61,7 @@ async fn get_game_board_info(
         Ok(web::Json(BaseResp::new(board.value().to_view_map())))
     } else {
         board_data.insert(id, ChessGame::new());
-        Ok(web::Json(BaseResp::new(Board::new().to_view_map())))
+        Ok(web::Json(BaseResp::new(ChessGame::new().to_view_map())))
     }
 }
 
