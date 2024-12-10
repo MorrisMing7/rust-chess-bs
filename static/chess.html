@@ -81,6 +81,9 @@
             height: 10vh;
             width: 10vh;
         }
+        .hightlight{
+            background-color: #49c4f1;
+        }
     </style>
 </head>
 
@@ -147,6 +150,7 @@
                     let ele = document.getElementById(data[i]);
                     ele.style.border = "1px dashed " + chosenPiece.style.color;
                     ele.style.boxSizing = "border-box";
+                    ele.classList.add('hightlight');
                     chosenCanMove.set(data[i],ele);
                 }
             });
@@ -157,11 +161,12 @@
                     paintChessInfo(data);
                 });
             } else {
-                showMsg("移动无效");
+                showMsg("取消移动");
             }
             chosenCanMove.forEach((v, k) => {
                 console.log(k, v);
                 v.style.border = "none";
+                v.classList.remove('hightlight')
             });
             chosenPiece = undefined;
             chosenCanMove = undefined;

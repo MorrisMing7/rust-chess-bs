@@ -50,17 +50,26 @@ impl Board {
     }
 
     pub fn move_p(&self, from_p: (usize, usize), to_p: (usize, usize)) -> Self {
-        let mut t_en_passant: Option<(usize, usize)> = None;
-        if let Square::Piece { name, bow: _ } = self.board[from_p.0][from_p.1] {
-            if name == PIECE_P && (from_p.1 + 2 == to_p.1 || to_p.1 + 2 == from_p.1) {
-                t_en_passant = Some(to_p);
-            }
-        }
         let mut b = Board {
             board: self.board.clone(),
             whose_turn: !self.whose_turn,
-            en_passant: t_en_passant,
+            en_passant: None,
         };
+        if let Square::Piece { name, bow } = self.board[from_p.0][from_p.1] {
+            if name == PIECE_P {
+                //记录过路兵
+                if from_p.1 + 2 == to_p.1 || to_p.1 + 2 == from_p.1 {
+                    b.en_passant = Some(to_p);
+                } 
+                //吃过路兵
+                else if let Some((epx,epy)) = self.en_passant{
+                    if (from_p.0+1 == epx || from_p.0 == epx+1 ) && 
+                        ((!bow && to_p.1==5 ) || (bow && to_p.1==2 )){
+                            b.board[epx][epy]=Square::None;
+                        }
+                }
+            }
+        }
         b.board[to_p.0][to_p.1] = b.board[from_p.0][from_p.1];
         b.board[from_p.0][from_p.1] = Square::None;
         return b;
@@ -123,6 +132,17 @@ impl Board {
             return Err("兵没升变 !!?".to_string());
         }
         let mut v = Vec::new();
+        //向前移动
+        let forward_y = if bow { y - 1 } else { y + 1 } as usize;
+        if let Square::None = self.board[x as usize][forward_y] {
+            v.push((x as usize, forward_y));
+        }
+        //过路兵
+        if let Some((epx,epy)) = self.en_passant{
+            if y as usize == epy && (x as usize == epx+1 || x as usize +1 ==epx ){
+                v.push((epx,forward_y));
+            }
+        }
         //两步
         if y == 6 && bow {
             if let (Square::None, Square::None) = (self.board[x as usize][5], self.board[x as usize][4]) {
@@ -133,18 +153,13 @@ impl Board {
                 v.push((x as usize, 3));
             }
         }
-        //向前移动
-        let y = if bow { y - 1 } else { y + 1 };
-        if let Square::None = self.board[x as usize][y as usize] {
-            v.push((x as usize, y as usize));
-        }
         //吃
         for tx in [x + 1, x - 1] {
             if tx >= 0 && tx <= 7 {
                 let enemy = !bow;
-                if let Square::Piece { name: _, bow } = self.board[tx as usize][y as usize] {
+                if let Square::Piece { name: _, bow } = self.board[tx as usize][forward_y as usize] {
                     if bow == enemy {
-                        v.push((tx as usize, y as usize));
+                        v.push((tx as usize, forward_y as usize));
                     }
                 }
             }
