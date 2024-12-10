@@ -4,9 +4,9 @@ use std::{
 };
 
 use actix_web::{
-    get, post, web, App, HttpRequest, HttpResponse, HttpServer, Responder, Result,
+    get, post, put, web, App, HttpRequest, HttpResponse, HttpServer, Responder, Result,
 };
- 
+
 use chess_rust::chess_game::ChessGame;
 use dashmap::DashMap;
 use serde::Serialize;
@@ -29,23 +29,24 @@ async fn index() -> impl Responder {
     }
 }
 #[derive(Serialize)]
-struct BaseResp<'a, T: 'a> {
+struct BaseResp<T> {
     data: Option<T>,
-    code: &'a str,
-    msg: &'a str,
+    code: String,
+    msg: String,
 }
-impl<'a, T> BaseResp<'a, T> {
+impl<T> BaseResp<T> {
     fn new(t: T) -> Self {
         BaseResp {
             data: Some(t),
-            code: "200",
-            msg: "",
+            code: "200".to_string(),
+            msg: "".to_string(),
         }
     }
-    fn error(c: &'a str, m: &'a str) -> Self {
+    fn error(c: String, m: String) -> Self {
         BaseResp {
-          data:None,
-          code:c,msg:m
+            data: None,
+            code: c,
+            msg: m,
         }
     }
 }
@@ -64,22 +65,39 @@ async fn get_game_board_info(
         Ok(web::Json(BaseResp::new(ChessGame::new().to_view_map())))
     }
 }
+#[put("/game/avaibleMove/{id}/{xy}")]
+async fn avaible_move(
+    path_v: web::Path<(i32, String)>,
+    board_data: web::Data<ChessGames>,
+) -> impl Responder {
+    let (id, from_p) = path_v.into_inner();
+    println!("Game move: {}", id);
+    if let Some(board) = board_data.get(&id) {
+        match board.find_piece_avaible_move(from_p) {
+            Ok(t) => return web::Json(BaseResp::new(t)),
+            Err(e) => return web::Json(BaseResp::error("400".to_string(), e)),
+        };
+    } else {
+        board_data.insert(id, ChessGame::new());
+        return web::Json(BaseResp::error("400".to_string(), "无此对局".to_string()));
+    }
+}
 
 #[post("/game/move/{id}/{xy}/{xy2}")]
 async fn move_piece(
     path_v: web::Path<(i32, String, String)>,
     board_data: web::Data<ChessGames>,
-) ->impl Responder {
+) -> impl Responder {
     let (id, from_p, to_p) = path_v.into_inner();
     println!("Game move: {}", id);
     if let Some(mut board) = board_data.get_mut(&id) {
-        match board.value_mut().move_p(from_p, to_p){
+        match board.value_mut().move_p(from_p, to_p) {
             Ok(t) => return web::Json(BaseResp::new(t)),
             Err(_) => todo!(),
         };
     } else {
         board_data.insert(id, ChessGame::new());
-        return web::Json(BaseResp::error("400","无此对局"));
+        return web::Json(BaseResp::error("400".to_string(), "无此对局".to_string()));
     }
 }
 
@@ -94,8 +112,22 @@ async fn main() -> std::io::Result<()> {
             .route("/", web::get().to(index))
             .service(get_game_board_info)
             .service(move_piece)
+            .service(avaible_move)
     })
     .bind("127.0.0.1:21211")?
     .run()
     .await
+}
+
+
+
+#[cfg(test)]
+mod test {
+    #[cfg(test)]
+    fn tesdt() {
+        let mut t:Vec<i8> = Vec::new();
+        let mut t2 = Vec::new();
+
+        t2.append(&mut t);
+    }
 }

@@ -141,7 +141,7 @@
     function handleClick (e) {
         if (chosenCanMove === undefined) {
             chosenPiece = e.target;
-            httpProcess(baseUrl+"/game/"+gameId+"/highlight/"+chosenPiece.id,"PUT",undefined,(data)=>{
+            httpProcess(`/game/avaibleMove/${gameId}/${chosenPiece.id}`,"PUT",undefined,(data)=>{
                 chosenCanMove = new Map();
                 for(let i in data){
                     let ele = document.getElementById(data[i]);

@@ -56,4 +56,29 @@ impl ChessGame{
         };
         return Ok((x,y));
     }
+    pub fn find_piece_avaible_move(&self,h8:String)->Result<Vec<String>,String>{
+        let p = ChessGame::parse_coor(h8)?;
+        let b = self.step.last().unwrap();
+        if let Square::Piece { bow,name: _} = b.get_square(p){
+            if bow!=b.get_whose_turn(){
+                let t = if bow{"轮到白色"}else{"轮到黑色"};
+                return Err(t.to_string());
+            }
+            let am = b.find_piece_avaible_move(p);
+            let mut v = Vec::new();
+            for (x,y) in am {
+                v.push(ChessGame::coor_to_h8(x,y));
+            }
+            Ok(v)
+        } else {
+            Err("这里没棋子".to_string())
+        }
+    }
+    
+    fn coor_to_h8(x: usize, y: usize) -> String {
+        let mut h8 = String::new();
+        h8.push(('A' as u8 + x as u8)  as char);
+        h8.push_str((y+1).to_string().as_str());
+        h8
+    }
 }

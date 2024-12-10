@@ -20,12 +20,18 @@ pub struct Board{
 
 
 impl Board {
+    pub fn get_square(&self, p: (usize, usize)) -> Square {
+        self.board[p.0][p.1]
+    }
+    pub fn get_whose_turn(&self)->bool{
+        self.whose_turn
+    }
     pub fn new()->Self{
         let mut board:[[Square;8];8] = [[Square::None;8];8];
         for i in 0..8{
             board[i][0] = Square::Piece{name:PIECE_ORDER[i], bow:false};
-            board[i][1] = Square::Piece{name:PIECE_P, bow:false};
-            board[i][6] = Square::Piece{name:PIECE_P, bow:true};
+            // board[i][1] = Square::Piece{name:PIECE_P, bow:false};
+            // board[i][6] = Square::Piece{name:PIECE_P, bow:true};
             board[i][7] = Square::Piece{name:PIECE_ORDER[i], bow:true};
         }
         Board{board,whose_turn:false}
@@ -54,6 +60,83 @@ impl Board {
         b.board[to_p.0][to_p.1] = b.board[from_p.0][from_p.1];
         b.board[from_p.0][from_p.1] = Square::None;
         return b;
+    }
+    
+    pub fn find_piece_avaible_move(&self, p: (usize, usize)) -> Vec<(usize,usize)> {
+        let x = p.0;
+        let y = p.1;
+        match self.board[x][y]{
+            Square::None => panic!(),
+            Square::Piece { name:PIECE_K,bow } => todo!(),
+            Square::Piece { name:PIECE_Q,bow } => self.check_move_q(x as i8, y as i8, bow),
+            Square::Piece { name:PIECE_R,bow } => self.check_move_r(x as i8, y as i8, bow),
+            Square::Piece { name:PIECE_B,bow } => self.check_move_b(x as i8, y as i8, bow),
+            Square::Piece { name:PIECE_N,bow } => self.check_move_n(x as i8, y as i8, bow),
+            Square::Piece { name:PIECE_P,bow } => todo!(),
+
+            _ =>panic!("shenmegui")
+        }
+    }
+
+    fn check_move_r(&self,x:i8,y:i8,self_color:bool)->Vec<(usize,usize)>{
+        let mut v = Vec::new();
+        v.append(&mut self.check_move(x, y, 1, 0, self_color,true));
+        v.append(&mut self.check_move(x, y, 0, 1, self_color,true));
+        v.append(&mut self.check_move(x, y, -1, 0, self_color,true));
+        v.append(&mut self.check_move(x, y, 0, -1, self_color,true));
+        v
+    }
+    fn check_move_b(&self,x:i8,y:i8,self_color:bool)->Vec<(usize,usize)>{
+        let mut v = Vec::new();
+        v.append(&mut self.check_move(x, y, 1, 1, self_color,true));
+        v.append(&mut self.check_move(x, y, 1, -1, self_color,true));
+        v.append(&mut self.check_move(x, y, -1, 1, self_color,true));
+        v.append(&mut self.check_move(x, y, -1, -1, self_color,true));
+        v
+    }
+    fn check_move_q(&self,x:i8,y:i8,self_color:bool)->Vec<(usize,usize)>{
+        let mut v = Vec::new();
+        v.append(&mut self.check_move_r(x, y, self_color));
+        v.append(&mut self.check_move_b(x, y, self_color));
+        v
+    }
+    fn check_move_n(&self,x:i8,y:i8,self_color:bool)->Vec<(usize,usize)>{
+        let mut v = Vec::new();
+        v.append(&mut self.check_move(x, y, 1, 2, self_color,false));
+        v.append(&mut self.check_move(x, y, 1, -2, self_color,false));
+        v.append(&mut self.check_move(x, y, -1, 2, self_color,false));
+        v.append(&mut self.check_move(x, y, -1, -2, self_color,false));
+
+        v.append(&mut self.check_move(x, y, 2,1,  self_color,false));
+        v.append(&mut self.check_move(x, y, -2,1,  self_color,false));
+        v.append(&mut self.check_move(x, y, 2,-1,  self_color,false));
+        v.append(&mut self.check_move(x, y, -2, -1, self_color,false));
+        v
+    }
+
+    fn check_move(&self, x:i8, y:i8, dx:i8,dy:i8,self_color:bool,recurive:bool)->Vec<(usize,usize)>{
+        let mut t = Vec::new();
+        let x = dx+ x;
+        let y = dy+ y;
+        if x<0  ||x>7 || y>7|| y<0 {
+            return t;
+        }
+        match self.board[x as usize][y as usize]{
+            Square::None => {
+                t.push((x as usize,y as usize));
+                    if recurive{
+                        let mut tt: Vec<(usize, usize)> = self.check_move(x, y, dx, dy, self_color,true);
+                        t.append(&mut tt);
+                    }
+                    return t;
+            }
+            Square::Piece { name:_, bow } => {
+                if self_color!=bow {
+                    t.push((x as usize,y as usize));
+                };
+            }
+        }
+        t
     }
 }
  
