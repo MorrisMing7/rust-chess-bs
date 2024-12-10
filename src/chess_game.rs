@@ -64,7 +64,7 @@ impl ChessGame{
                 let t = if bow{"轮到白色"}else{"轮到黑色"};
                 return Err(t.to_string());
             }
-            let am = b.find_piece_avaible_move(p);
+            let am = b.find_piece_avaible_move(p)?;
             let mut v = Vec::new();
             for (x,y) in am {
                 v.push(ChessGame::coor_to_h8(x,y));

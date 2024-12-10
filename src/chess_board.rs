@@ -15,7 +15,8 @@ pub enum Square {
 #[derive(Serialize)]
 pub struct Board{
     board:[[Square;8];8],
-    whose_turn: bool
+    whose_turn: bool,
+    en_passant: Option<(usize,usize)>
 }
 
 
@@ -30,11 +31,11 @@ impl Board {
         let mut board:[[Square;8];8] = [[Square::None;8];8];
         for i in 0..8{
             board[i][0] = Square::Piece{name:PIECE_ORDER[i], bow:false};
-            // board[i][1] = Square::Piece{name:PIECE_P, bow:false};
-            // board[i][6] = Square::Piece{name:PIECE_P, bow:true};
+            board[i][1] = Square::Piece{name:PIECE_P, bow:false};
+            board[i][6] = Square::Piece{name:PIECE_P, bow:true};
             board[i][7] = Square::Piece{name:PIECE_ORDER[i], bow:true};
         }
-        Board{board,whose_turn:false}
+        Board{board,whose_turn:false,en_passant:None}
     }
     
     pub fn to_view_map(&self)->HashMap<String,Square>{
@@ -53,16 +54,23 @@ impl Board {
     }
     
     pub fn move_p(&self, from_p: (usize,usize), to_p: (usize,usize)) ->Self {
+        let mut t_en_passant:Option<(usize,usize)> = None;
+        if let Square::Piece { name, bow:_ } = self.board[from_p.0][from_p.1]{
+            if name == PIECE_P && (from_p.1+2==to_p.1 || to_p.1 +2 ==from_p.1){
+                t_en_passant = Some(to_p);
+            }
+        }
         let mut b = Board{
             board:self.board.clone(),
-            whose_turn:!self.whose_turn
+            whose_turn:!self.whose_turn,
+            en_passant: t_en_passant
         };
         b.board[to_p.0][to_p.1] = b.board[from_p.0][from_p.1];
         b.board[from_p.0][from_p.1] = Square::None;
         return b;
     }
     
-    pub fn find_piece_avaible_move(&self, p: (usize, usize)) -> Vec<(usize,usize)> {
+    pub fn find_piece_avaible_move(&self, p: (usize, usize)) -> Result<Vec<(usize,usize)>,String> {
         let x = p.0;
         let y = p.1;
         match self.board[x][y]{
@@ -72,35 +80,35 @@ impl Board {
             Square::Piece { name:PIECE_R,bow } => self.check_move_r(x as i8, y as i8, bow),
             Square::Piece { name:PIECE_B,bow } => self.check_move_b(x as i8, y as i8, bow),
             Square::Piece { name:PIECE_N,bow } => self.check_move_n(x as i8, y as i8, bow),
-            Square::Piece { name:PIECE_P,bow } => todo!(),
+            Square::Piece { name:PIECE_P,bow } => self.check_move_p(x as i8, y as i8, bow),
 
             _ =>panic!("shenmegui")
         }
     }
 
-    fn check_move_r(&self,x:i8,y:i8,self_color:bool)->Vec<(usize,usize)>{
+    fn check_move_r(&self,x:i8,y:i8,self_color:bool)->Result<Vec<(usize,usize)>,String>{
         let mut v = Vec::new();
         v.append(&mut self.check_move(x, y, 1, 0, self_color,true));
         v.append(&mut self.check_move(x, y, 0, 1, self_color,true));
         v.append(&mut self.check_move(x, y, -1, 0, self_color,true));
         v.append(&mut self.check_move(x, y, 0, -1, self_color,true));
-        v
+        Ok(v)
     }
-    fn check_move_b(&self,x:i8,y:i8,self_color:bool)->Vec<(usize,usize)>{
+    fn check_move_b(&self,x:i8,y:i8,self_color:bool)->Result<Vec<(usize,usize)>,String>{
         let mut v = Vec::new();
         v.append(&mut self.check_move(x, y, 1, 1, self_color,true));
         v.append(&mut self.check_move(x, y, 1, -1, self_color,true));
         v.append(&mut self.check_move(x, y, -1, 1, self_color,true));
         v.append(&mut self.check_move(x, y, -1, -1, self_color,true));
-        v
+        Ok(v)
     }
-    fn check_move_q(&self,x:i8,y:i8,self_color:bool)->Vec<(usize,usize)>{
+    fn check_move_q(&self,x:i8,y:i8,self_color:bool)->Result<Vec<(usize,usize)>,String>{
         let mut v = Vec::new();
-        v.append(&mut self.check_move_r(x, y, self_color));
-        v.append(&mut self.check_move_b(x, y, self_color));
-        v
+        v.append(&mut self.check_move_r(x, y, self_color)?);
+        v.append(&mut self.check_move_b(x, y, self_color)?);
+        Ok(v)
     }
-    fn check_move_n(&self,x:i8,y:i8,self_color:bool)->Vec<(usize,usize)>{
+    fn check_move_n(&self,x:i8,y:i8,self_color:bool)->Result<Vec<(usize,usize)>,String>{
         let mut v = Vec::new();
         v.append(&mut self.check_move(x, y, 1, 2, self_color,false));
         v.append(&mut self.check_move(x, y, 1, -2, self_color,false));
@@ -111,7 +119,41 @@ impl Board {
         v.append(&mut self.check_move(x, y, -2,1,  self_color,false));
         v.append(&mut self.check_move(x, y, 2,-1,  self_color,false));
         v.append(&mut self.check_move(x, y, -2, -1, self_color,false));
-        v
+        Ok(v)
+    }
+
+    fn check_move_p(&self, x: i8, y: i8, bow: bool) -> Result<Vec<(usize, usize)>,String> {
+        if (y==0 && bow) || (y==7 && !bow){
+            return Err("兵没升变 !!?".to_string());
+        }
+        let mut v = Vec::new();
+        //两步
+        if y==6 && bow{
+            if let (Square::None,Square::None) = (self.board[x as usize][5],self.board[x as usize][4]){
+                v.push((x as usize, 4 ));
+            }
+        }else if y==1 && !bow {
+            if let (Square::None,Square::None) = (self.board[x as usize][2],self.board[x as usize][3]){
+                v.push((x as usize, 3 ));
+            }
+        }
+        //向前移动
+        let y = if bow {y-1}else{y+1};
+        if let Square::None = self.board[x as usize][y as usize]{
+            v.push((x as usize,y as usize));
+        }
+        //吃
+        for tx in [x+1,x-1]{
+            if tx>=0 && tx<=7 {
+                let enemy = !bow;
+                if let Square::Piece { name:_, bow }=self.board[tx as usize][y as usize]{
+                    if bow ==enemy{
+                        v.push((tx as usize,y as usize));
+                    }
+                }
+            }
+        }
+        Ok(v)
     }
 
     fn check_move(&self, x:i8, y:i8, dx:i8,dy:i8,self_color:bool,recurive:bool)->Vec<(usize,usize)>{
