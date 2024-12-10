@@ -3,9 +3,7 @@ use std::{
     sync::Arc,
 };
 
-use actix_web::{
-    get, post, put, web, App, HttpRequest, HttpResponse, HttpServer, Responder, Result,
-};
+use actix_web::{get, post, put, web, App, HttpRequest, HttpResponse, HttpServer, Responder, Result};
 
 use chess_rust::chess_game::ChessGame;
 use dashmap::DashMap;
@@ -23,9 +21,7 @@ async fn index() -> impl Responder {
             panic!("chess.html not found")
         }
     } else {
-        HttpResponse::Ok()
-            .content_type("text/html")
-            .body(CHESS_HTML)
+        HttpResponse::Ok().content_type("text/html").body(CHESS_HTML)
     }
 }
 #[derive(Serialize)]
@@ -36,26 +32,15 @@ struct BaseResp<T> {
 }
 impl<T> BaseResp<T> {
     fn new(t: T) -> Self {
-        BaseResp {
-            data: Some(t),
-            code: "200".to_string(),
-            msg: "".to_string(),
-        }
+        BaseResp { data: Some(t), code: "200".to_string(), msg: "".to_string() }
     }
     fn error(c: String, m: String) -> Self {
-        BaseResp {
-            data: None,
-            code: c,
-            msg: m,
-        }
+        BaseResp { data: None, code: c, msg: m }
     }
 }
 type ChessGames = Arc<DashMap<i32, ChessGame>>;
 #[get("/game/{id}")]
-async fn get_game_board_info(
-    path: web::Path<i32>,
-    board_data: web::Data<ChessGames>,
-) -> Result<impl Responder> {
+async fn get_game_board_info(path: web::Path<i32>, board_data: web::Data<ChessGames>) -> Result<impl Responder> {
     let id = path.to_le();
     println!("get Game: {}", id);
     if let Some(board) = board_data.get(&id) {
@@ -66,10 +51,7 @@ async fn get_game_board_info(
     }
 }
 #[put("/game/avaibleMove/{id}/{xy}")]
-async fn avaible_move(
-    path_v: web::Path<(i32, String)>,
-    board_data: web::Data<ChessGames>,
-) -> impl Responder {
+async fn avaible_move(path_v: web::Path<(i32, String)>, board_data: web::Data<ChessGames>) -> impl Responder {
     let (id, from_p) = path_v.into_inner();
     println!("Game move: {}", id);
     if let Some(board) = board_data.get(&id) {
@@ -84,10 +66,7 @@ async fn avaible_move(
 }
 
 #[post("/game/move/{id}/{xy}/{xy2}")]
-async fn move_piece(
-    path_v: web::Path<(i32, String, String)>,
-    board_data: web::Data<ChessGames>,
-) -> impl Responder {
+async fn move_piece(path_v: web::Path<(i32, String, String)>, board_data: web::Data<ChessGames>) -> impl Responder {
     let (id, from_p, to_p) = path_v.into_inner();
     println!("Game move: {}", id);
     if let Some(mut board) = board_data.get_mut(&id) {
@@ -119,13 +98,11 @@ async fn main() -> std::io::Result<()> {
     .await
 }
 
-
-
 #[cfg(test)]
 mod test {
     #[cfg(test)]
     fn tesdt() {
-        let mut t:Vec<i8> = Vec::new();
+        let mut t: Vec<i8> = Vec::new();
         let mut t2 = Vec::new();
 
         t2.append(&mut t);
