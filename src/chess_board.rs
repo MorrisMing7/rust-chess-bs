@@ -60,13 +60,12 @@ impl Board {
                 //记录过路兵
                 if from_p.1 + 2 == to_p.1 || to_p.1 + 2 == from_p.1 {
                     b.en_passant = Some(to_p);
-                } 
+                }
                 //吃过路兵
-                else if let Some((epx,epy)) = self.en_passant{
-                    if (from_p.0+1 == epx || from_p.0 == epx+1 ) && 
-                        ((!bow && to_p.1==5 ) || (bow && to_p.1==2 )){
-                            b.board[epx][epy]=Square::None;
-                        }
+                else if let Some((epx, epy)) = self.en_passant {
+                    if (from_p.0 + 1 == epx || from_p.0 == epx + 1) && ((!bow && to_p.1 == 5) || (bow && to_p.1 == 2)) {
+                        b.board[epx][epy] = Square::None;
+                    }
                 }
             }
         }
@@ -80,7 +79,7 @@ impl Board {
         let y = p.1;
         match self.board[x][y] {
             Square::None => panic!(),
-            Square::Piece { name: PIECE_K, bow } => todo!(),
+            Square::Piece { name: PIECE_K, bow } => self.check_move_k(x as i8, y as i8, bow),
             Square::Piece { name: PIECE_Q, bow } => self.check_move_q(x as i8, y as i8, bow),
             Square::Piece { name: PIECE_R, bow } => self.check_move_r(x as i8, y as i8, bow),
             Square::Piece { name: PIECE_B, bow } => self.check_move_b(x as i8, y as i8, bow),
@@ -138,9 +137,9 @@ impl Board {
             v.push((x as usize, forward_y));
         }
         //过路兵
-        if let Some((epx,epy)) = self.en_passant{
-            if y as usize == epy && (x as usize == epx+1 || x as usize +1 ==epx ){
-                v.push((epx,forward_y));
+        if let Some((epx, epy)) = self.en_passant {
+            if y as usize == epy && (x as usize == epx + 1 || x as usize + 1 == epx) {
+                v.push((epx, forward_y));
             }
         }
         //两步
@@ -162,6 +161,80 @@ impl Board {
                         v.push((tx as usize, forward_y as usize));
                     }
                 }
+            }
+        }
+        Ok(v)
+    }
+
+    fn check_move_k(&self, x: i8, y: i8, self_color: bool) -> Result<Vec<(usize, usize)>, String> {
+        let mut v = Vec::new();
+        for (tx, ty) in [
+            (0, 1),
+            (0, -1),
+            (1, 0),
+            (-1, 0),
+            (1, 1),
+            (1, -1),
+            (-1, 1),
+            (-1, -1),
+        ] {
+            let tx = x + tx;
+            let ty = y + ty;
+            if tx < 0 || tx > 7 || ty < 0 || ty > 7 {
+                continue;
+            }
+            //有己方棋子，跳过该点
+            if let Square::Piece { name: _, bow } = self.board[tx as usize][ty as usize] {
+                if bow == self_color {
+                    continue;
+                }
+            }
+            let mut coor_safe: bool = true
+                //B
+                && self.check_for_safe(tx, ty, 1, 1, vec![PIECE_B, PIECE_Q], !self_color, true)
+                && self.check_for_safe(tx, ty, 1, -1, vec![PIECE_B, PIECE_Q], !self_color, true)
+                && self.check_for_safe(tx, ty, -1, 1, vec![PIECE_B, PIECE_Q], !self_color, true)
+                && self.check_for_safe(tx, ty, -1, -1, vec![PIECE_B, PIECE_Q], !self_color, true)
+                //R
+                && self.check_for_safe(tx, ty, 0, 1, vec![PIECE_R, PIECE_Q], !self_color, true)
+                && self.check_for_safe(tx, ty, 0, -1, vec![PIECE_R, PIECE_Q], !self_color, true)
+                && self.check_for_safe(tx, ty, 1, 0, vec![PIECE_R, PIECE_Q], !self_color, true)
+                && self.check_for_safe(tx, ty, -1, 0, vec![PIECE_R, PIECE_Q], !self_color, true)
+                //N
+                && self.check_for_safe(tx, ty, 2, 1, vec![PIECE_N], !self_color, false)
+                && self.check_for_safe(tx, ty, 2, -1, vec![PIECE_N], !self_color, false)
+                && self.check_for_safe(tx, ty, -2, 1, vec![PIECE_N], !self_color, false)
+                && self.check_for_safe(tx, ty, -2, -1, vec![PIECE_N], !self_color, false)
+                && self.check_for_safe(tx, ty, 1, 2, vec![PIECE_N], !self_color, false)
+                && self.check_for_safe(tx, ty, 1, -2, vec![PIECE_N], !self_color, false)
+                && self.check_for_safe(tx, ty, -1, 2, vec![PIECE_N], !self_color, false)
+                && self.check_for_safe(tx, ty, -1, -2, vec![PIECE_N], !self_color, false)
+                //K
+                && self.check_for_safe(tx, ty, 1, 1, vec![PIECE_K], !self_color, false)
+                && self.check_for_safe(tx, ty, 1, -1, vec![PIECE_K], !self_color, false)
+                && self.check_for_safe(tx, ty, -1, 1, vec![PIECE_K], !self_color, false)
+                && self.check_for_safe(tx, ty, -1, -1, vec![PIECE_K], !self_color, false)
+                && self.check_for_safe(tx, ty, 0, 1, vec![PIECE_K], !self_color, false)
+                && self.check_for_safe(tx, ty, 0, -1, vec![PIECE_K], !self_color, false)
+                && self.check_for_safe(tx, ty, 1, 0, vec![PIECE_K], !self_color, false)
+                && self.check_for_safe(tx, ty, -1, 0, vec![PIECE_K], !self_color, false);
+            //check pawn
+            let danger_pawn_y = if self_color { ty - 1 } else { ty + 1 };
+            if danger_pawn_y >= 0 || danger_pawn_y <= 7 {
+                for dx in [1, -1] {
+                    let tx = tx + dx;
+                    if tx < 0 || tx > 7 {
+                        continue;
+                    }
+                    if let Square::Piece { name, bow } = self.board[tx as usize][danger_pawn_y as usize] {
+                        if name == PIECE_P && bow == !self_color {
+                            coor_safe = false;
+                        }
+                    }
+                }
+            }
+            if coor_safe {
+                v.push((tx as usize, ty as usize));
             }
         }
         Ok(v)
@@ -190,6 +263,35 @@ impl Board {
             }
         }
         t
+    }
+
+    fn check_for_safe(
+        &self,
+        tx: i8,
+        ty: i8,
+        dx: i8,
+        dy: i8,
+        piece_name: Vec<char>,
+        enemy_color: bool,
+        recursive: bool,
+    ) -> bool {
+        let tx = tx + dx;
+        let ty = ty + dy;
+        if tx < 0 || tx > 7 || ty < 0 || ty > 7 {
+            return true;
+        }
+        if let Square::Piece { name, bow } = self.board[tx as usize][ty as usize] {
+            if piece_name.contains(&name) && enemy_color == bow {
+                return false;
+            }
+            return true;
+        } else {
+            if recursive {
+                return self.check_for_safe(tx, ty, dx, dy, piece_name, enemy_color, recursive);
+            } else {
+                return true;
+            }
+        }
     }
 }
 
