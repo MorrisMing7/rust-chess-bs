@@ -14,6 +14,7 @@ pub struct ChessGame {
     step: Vec<Board>,
 }
 impl ChessGame {
+    /// 返回一个map 包含形如 A3 的坐标到 棋盘方格的映射 便于页面展示
     pub fn to_view_map(&self) -> HashMap<String, Square> {
         if let Some(b) = self.step.last() {
             b.to_view_map()
@@ -24,6 +25,8 @@ impl ChessGame {
     pub fn new() -> Self {
         ChessGame { step: vec![Board::new()] }
     }
+    /// 移动一个棋子
+    /// 并不会校验移动是否合理
     pub fn move_p(&mut self, from_p: String, to_p: String) -> Result<HashMap<String, Square>, String> {
         if from_p.len() != 2 || to_p.len() != 2 {
             return Err("不对".to_string());
@@ -36,6 +39,7 @@ impl ChessGame {
         self.step.push(b);
         return Ok(t);
     }
+    /// 转换页面棋子坐标为数组下标
     pub fn parse_coor(h8: String) -> Result<(usize, usize), String> {
         if h8.len() != 2 {
             return Err("无法解析坐标".to_string());
@@ -54,6 +58,7 @@ impl ChessGame {
         };
         return Ok((x, y));
     }
+    /// 查看指定坐标位置的棋子可以走到哪里
     pub fn find_piece_avaible_move(&self, h8: String) -> Result<Vec<String>, String> {
         let p = ChessGame::parse_coor(h8)?;
         let b = self.step.last().unwrap();
@@ -72,7 +77,7 @@ impl ChessGame {
             Err("这里没棋子".to_string())
         }
     }
-
+    /// 数组下标转换为页面坐标
     fn coor_to_h8(x: usize, y: usize) -> String {
         let mut h8 = String::new();
         h8.push(('A' as u8 + x as u8) as char);
