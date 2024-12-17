@@ -14,6 +14,10 @@ pub struct Board {
     board: [[Square; 8]; 8],
     whose_turn: bool,
     en_passant: Option<(usize, usize)>,
+    /// 黑/白色方的A/H侧的rook移动过
+    rook_moved_bow_aoh: [[bool; 2]; 2],
+    /// 黑/白方k是否移动过
+    king_moved: [bool; 2],
 }
 
 impl Board {
@@ -31,7 +35,13 @@ impl Board {
             board[i][6] = Square::Piece { name: PIECE_P, bow: true };
             board[i][7] = Square::Piece { name: PIECE_ORDER[i], bow: true };
         }
-        Board { board, whose_turn: false, en_passant: None }
+        Board {
+            board,
+            whose_turn: false,
+            en_passant: None,
+            rook_moved_bow_aoh: [[false; 2]; 2],
+            king_moved: [false; 2],
+        }
     }
 
     pub fn to_view_map(&self) -> HashMap<String, Square> {
@@ -54,9 +64,11 @@ impl Board {
             board: self.board.clone(),
             whose_turn: !self.whose_turn,
             en_passant: None,
+            rook_moved_bow_aoh: self.rook_moved_bow_aoh,
+            king_moved: self.king_moved,
         };
-        if let Square::Piece { name, bow } = self.board[from_p.0][from_p.1] {
-            if name == PIECE_P {
+        match self.board[from_p.0][from_p.1] {
+            Square::Piece { name: PIECE_P, bow } => {
                 //记录过路兵
                 if from_p.1 + 2 == to_p.1 || to_p.1 + 2 == from_p.1 {
                     b.en_passant = Some(to_p);
@@ -68,7 +80,32 @@ impl Board {
                     }
                 }
             }
+            //记录rook的移动
+            Square::Piece { name: PIECE_R, bow } => {
+                if from_p.0 == 0 || from_p.0 == 7 {
+                    let aoh = if from_p.0 == 0 { 0 } else { 1 };
+                    let bow = if bow { 0 } else { 1 };
+                    b.rook_moved_bow_aoh[bow][aoh] = true;
+                }
+            }
+            //记录king的移动
+            Square::Piece { name: PIECE_K, bow } => {
+                let bow = if bow { 0 } else { 1 };
+                b.king_moved[bow] = true;
+                // 王车易位
+                if to_p.0 > from_p.0 + 1 || from_p.0 > to_p.0 + 1 {
+                    // a/h侧
+                    let aoh = if to_p.0 == 1 { 0 } else { 1 };
+                    // rook的移动
+                    let (rook_from_x, rook_to_x) = if to_p.0 == 1 { (0, 2) } else { (7, 5) };
+                    b.board[rook_to_x][from_p.1] = b.board[rook_from_x][from_p.1];
+                    b.board[rook_from_x][from_p.1] = Square::None;
+                    b.rook_moved_bow_aoh[bow][aoh] = true;
+                }
+            }
+            _ => (),
         }
+
         b.board[to_p.0][to_p.1] = b.board[from_p.0][from_p.1];
         b.board[from_p.0][from_p.1] = Square::None;
         return b;
@@ -168,6 +205,39 @@ impl Board {
 
     fn check_move_k(&self, x: i8, y: i8, self_color: bool) -> Result<Vec<(usize, usize)>, String> {
         let mut v = Vec::new();
+
+        // 王车易位
+        let bow = if self_color { 0 } else { 1 };
+        // 黑色方在y坐标7
+        let ty = if self_color { 7 } else { 0 };
+        // a一侧判断
+        match (self.king_moved[bow], self.rook_moved_bow_aoh[bow][0], self.board[1][ty], self.board[2][ty]) {
+            (false, false, Square::None, Square::None) => {
+                if self.check_point_safe_for_king(1, ty as i8, self_color)
+                    && self.check_point_safe_for_king(2, ty as i8, self_color)
+                {
+                    v.push((1, ty));
+                }
+            }
+            _ => (),
+        }
+        // h一侧判断
+        match (
+            self.king_moved[bow], self.rook_moved_bow_aoh[bow][1], self.board[4][ty], self.board[5][ty],
+            self.board[6][ty],
+        ) {
+            (false, false, Square::None, Square::None, Square::None) => {
+                if self.check_point_safe_for_king(4, ty as i8, self_color)
+                    && self.check_point_safe_for_king(5, ty as i8, self_color)
+                    && self.check_point_safe_for_king(6, ty as i8, self_color)
+                {
+                    v.push((6, ty));
+                }
+            }
+            _ => (),
+        }
+
+        //周围八个格子是否可以走
         for (tx, ty) in [
             (0, 1),
             (0, -1),
@@ -189,55 +259,61 @@ impl Board {
                     continue;
                 }
             }
-            let mut coor_safe: bool = true
-                //B
-                && self.check_for_safe(tx, ty, 1, 1, vec![PIECE_B, PIECE_Q], !self_color, true)
-                && self.check_for_safe(tx, ty, 1, -1, vec![PIECE_B, PIECE_Q], !self_color, true)
-                && self.check_for_safe(tx, ty, -1, 1, vec![PIECE_B, PIECE_Q], !self_color, true)
-                && self.check_for_safe(tx, ty, -1, -1, vec![PIECE_B, PIECE_Q], !self_color, true)
-                //R
-                && self.check_for_safe(tx, ty, 0, 1, vec![PIECE_R, PIECE_Q], !self_color, true)
-                && self.check_for_safe(tx, ty, 0, -1, vec![PIECE_R, PIECE_Q], !self_color, true)
-                && self.check_for_safe(tx, ty, 1, 0, vec![PIECE_R, PIECE_Q], !self_color, true)
-                && self.check_for_safe(tx, ty, -1, 0, vec![PIECE_R, PIECE_Q], !self_color, true)
-                //N
-                && self.check_for_safe(tx, ty, 2, 1, vec![PIECE_N], !self_color, false)
-                && self.check_for_safe(tx, ty, 2, -1, vec![PIECE_N], !self_color, false)
-                && self.check_for_safe(tx, ty, -2, 1, vec![PIECE_N], !self_color, false)
-                && self.check_for_safe(tx, ty, -2, -1, vec![PIECE_N], !self_color, false)
-                && self.check_for_safe(tx, ty, 1, 2, vec![PIECE_N], !self_color, false)
-                && self.check_for_safe(tx, ty, 1, -2, vec![PIECE_N], !self_color, false)
-                && self.check_for_safe(tx, ty, -1, 2, vec![PIECE_N], !self_color, false)
-                && self.check_for_safe(tx, ty, -1, -2, vec![PIECE_N], !self_color, false)
-                //K
-                && self.check_for_safe(tx, ty, 1, 1, vec![PIECE_K], !self_color, false)
-                && self.check_for_safe(tx, ty, 1, -1, vec![PIECE_K], !self_color, false)
-                && self.check_for_safe(tx, ty, -1, 1, vec![PIECE_K], !self_color, false)
-                && self.check_for_safe(tx, ty, -1, -1, vec![PIECE_K], !self_color, false)
-                && self.check_for_safe(tx, ty, 0, 1, vec![PIECE_K], !self_color, false)
-                && self.check_for_safe(tx, ty, 0, -1, vec![PIECE_K], !self_color, false)
-                && self.check_for_safe(tx, ty, 1, 0, vec![PIECE_K], !self_color, false)
-                && self.check_for_safe(tx, ty, -1, 0, vec![PIECE_K], !self_color, false);
-            //check pawn
-            let danger_pawn_y = if self_color { ty - 1 } else { ty + 1 };
-            if danger_pawn_y >= 0 || danger_pawn_y <= 7 {
-                for dx in [1, -1] {
-                    let tx = tx + dx;
-                    if tx < 0 || tx > 7 {
-                        continue;
-                    }
-                    if let Square::Piece { name, bow } = self.board[tx as usize][danger_pawn_y as usize] {
-                        if name == PIECE_P && bow == !self_color {
-                            coor_safe = false;
-                        }
-                    }
-                }
-            }
+            let coor_safe = self.check_point_safe_for_king(tx, ty, self_color);
             if coor_safe {
                 v.push((tx as usize, ty as usize));
             }
         }
         Ok(v)
+    }
+
+    /// 判断 tx,ty 点对 self_color 的 king 来说是否安全
+    fn check_point_safe_for_king(&self, tx: i8, ty: i8, self_color: bool) -> bool {
+        let mut coor_safe: bool = true
+        //B
+        && self.check_for_safe(tx, ty, 1, 1, vec![PIECE_B, PIECE_Q], !self_color, true)
+        && self.check_for_safe(tx, ty, 1, -1, vec![PIECE_B, PIECE_Q], !self_color, true)
+        && self.check_for_safe(tx, ty, -1, 1, vec![PIECE_B, PIECE_Q], !self_color, true)
+        && self.check_for_safe(tx, ty, -1, -1, vec![PIECE_B, PIECE_Q], !self_color, true)
+        //R
+        && self.check_for_safe(tx, ty, 0, 1, vec![PIECE_R, PIECE_Q], !self_color, true)
+        && self.check_for_safe(tx, ty, 0, -1, vec![PIECE_R, PIECE_Q], !self_color, true)
+        && self.check_for_safe(tx, ty, 1, 0, vec![PIECE_R, PIECE_Q], !self_color, true)
+        && self.check_for_safe(tx, ty, -1, 0, vec![PIECE_R, PIECE_Q], !self_color, true)
+        //N
+        && self.check_for_safe(tx, ty, 2, 1, vec![PIECE_N], !self_color, false)
+        && self.check_for_safe(tx, ty, 2, -1, vec![PIECE_N], !self_color, false)
+        && self.check_for_safe(tx, ty, -2, 1, vec![PIECE_N], !self_color, false)
+        && self.check_for_safe(tx, ty, -2, -1, vec![PIECE_N], !self_color, false)
+        && self.check_for_safe(tx, ty, 1, 2, vec![PIECE_N], !self_color, false)
+        && self.check_for_safe(tx, ty, 1, -2, vec![PIECE_N], !self_color, false)
+        && self.check_for_safe(tx, ty, -1, 2, vec![PIECE_N], !self_color, false)
+        && self.check_for_safe(tx, ty, -1, -2, vec![PIECE_N], !self_color, false)
+        //K
+        && self.check_for_safe(tx, ty, 1, 1, vec![PIECE_K], !self_color, false)
+        && self.check_for_safe(tx, ty, 1, -1, vec![PIECE_K], !self_color, false)
+        && self.check_for_safe(tx, ty, -1, 1, vec![PIECE_K], !self_color, false)
+        && self.check_for_safe(tx, ty, -1, -1, vec![PIECE_K], !self_color, false)
+        && self.check_for_safe(tx, ty, 0, 1, vec![PIECE_K], !self_color, false)
+        && self.check_for_safe(tx, ty, 0, -1, vec![PIECE_K], !self_color, false)
+        && self.check_for_safe(tx, ty, 1, 0, vec![PIECE_K], !self_color, false)
+        && self.check_for_safe(tx, ty, -1, 0, vec![PIECE_K], !self_color, false);
+        //check pawn
+        let danger_pawn_y = if self_color { ty - 1 } else { ty + 1 };
+        if danger_pawn_y >= 0 || danger_pawn_y <= 7 {
+            for dx in [1, -1] {
+                let tx = tx + dx;
+                if tx < 0 || tx > 7 {
+                    continue;
+                }
+                if let Square::Piece { name, bow } = self.board[tx as usize][danger_pawn_y as usize] {
+                    if name == PIECE_P && bow == !self_color {
+                        coor_safe = false;
+                    }
+                }
+            }
+        }
+        return coor_safe;
     }
 
     fn check_move(&self, x: i8, y: i8, dx: i8, dy: i8, self_color: bool, recurive: bool) -> Vec<(usize, usize)> {
@@ -265,6 +341,7 @@ impl Board {
         t
     }
 
+    /// 判断点位 tx,ty 的dx,dy方向上是否没有 ennemy_color 的名称为 piece_name 之一的棋子
     fn check_for_safe(
         &self,
         tx: i8,

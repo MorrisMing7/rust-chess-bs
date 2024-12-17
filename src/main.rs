@@ -100,11 +100,12 @@ async fn main() -> std::io::Result<()> {
 
 #[cfg(test)]
 mod test {
-    #[cfg(test)]
-    fn tesdt() {
-        let mut t: Vec<i8> = Vec::new();
-        let mut t2 = Vec::new();
-
-        t2.append(&mut t);
+    #[test]
+    fn testxxx() {
+        let t = [[false; 2]; 2];
+        let mut t2 = t;
+        t2[0][1] = true;
+        println!("{}", t[0][1]);
+        println!("------------------")
     }
 }
