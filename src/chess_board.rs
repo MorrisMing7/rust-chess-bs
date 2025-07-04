@@ -13,11 +13,14 @@ pub enum Square {
 pub struct Board {
     board: [[Square; 8]; 8],
     whose_turn: bool,
+    /// 过路兵
     en_passant: Option<(usize, usize)>,
     /// 黑/白色方的A/H侧的rook移动过
     rook_moved_bow_aoh: [[bool; 2]; 2],
     /// 黑/白方k是否移动过
     king_moved: [bool; 2],
+    /// 等待升变的兵
+    pub pawn_promote: Option<(usize, usize)>,
 }
 
 impl Board {
@@ -41,6 +44,7 @@ impl Board {
             en_passant: None,
             rook_moved_bow_aoh: [[false; 2]; 2],
             king_moved: [false; 2],
+            pawn_promote: None,
         }
     }
 
@@ -56,16 +60,24 @@ impl Board {
                 }
             }
         }
+
+        if let Some(_) = self.pawn_promote {
+            map.insert("pawnPromote".to_string(), Square::Piece { name: 'H', bow: true });
+        }
         map
     }
 
-    pub fn move_p(&self, from_p: (usize, usize), to_p: (usize, usize)) -> Self {
+    pub fn move_p(&self, from_p: (usize, usize), to_p: (usize, usize)) -> Result<Self, String> {
+        if let Some(_) = self.pawn_promote {
+            return Err("兵等待升变".to_string());
+        }
         let mut b = Board {
             board: self.board.clone(),
             whose_turn: !self.whose_turn,
             en_passant: None,
             rook_moved_bow_aoh: self.rook_moved_bow_aoh,
             king_moved: self.king_moved,
+            pawn_promote: None,
         };
         match self.board[from_p.0][from_p.1] {
             Square::Piece { name: PIECE_P, bow } => {
@@ -78,6 +90,11 @@ impl Board {
                     if (from_p.0 + 1 == epx || from_p.0 == epx + 1) && ((!bow && to_p.1 == 5) || (bow && to_p.1 == 2)) {
                         b.board[epx][epy] = Square::None;
                     }
+                }
+                //升变
+                match (to_p.1, bow) {
+                    (0, true) | (7, false) => b.pawn_promote = Some(to_p),
+                    _ => (),
                 }
             }
             //记录rook的移动
@@ -108,7 +125,32 @@ impl Board {
 
         b.board[to_p.0][to_p.1] = b.board[from_p.0][from_p.1];
         b.board[from_p.0][from_p.1] = Square::None;
-        return b;
+        return Ok(b);
+    }
+
+    pub fn pawn_promote(&self, promote_name: char) -> Result<Self, String> {
+        match promote_name {
+            PIECE_R | PIECE_N | PIECE_B | PIECE_Q => {}
+            _ => {
+                return Err("输入字符应为具体棋子".to_string());
+            }
+        }
+        let mut b = Board {
+            board: self.board.clone(),
+            whose_turn: !self.whose_turn,
+            en_passant: None,
+            rook_moved_bow_aoh: self.rook_moved_bow_aoh,
+            king_moved: self.king_moved,
+            pawn_promote: self.pawn_promote,
+        };
+        if let Some((x, y)) = self.pawn_promote {
+            if let Square::Piece { name: p_name, bow } = b.board[x][y] {
+                if p_name == PIECE_P {
+                    b.board[x][y] = Square::Piece { name: promote_name, bow };
+                }
+            }
+        }
+        Ok(b)
     }
 
     pub fn find_piece_avaible_move(&self, p: (usize, usize)) -> Result<Vec<(usize, usize)>, String> {

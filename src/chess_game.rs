@@ -34,7 +34,7 @@ impl ChessGame {
         let b = self.step.last().unwrap();
         let from_p = Self::parse_coor(from_p)?;
         let to_p = Self::parse_coor(to_p)?;
-        let b = b.move_p(from_p, to_p);
+        let b = b.move_p(from_p, to_p)?;
         let t = b.to_view_map();
         self.step.push(b);
         return Ok(t);
@@ -83,5 +83,14 @@ impl ChessGame {
         h8.push(('A' as u8 + x as u8) as char);
         h8.push_str((y + 1).to_string().as_str());
         h8
+    }
+
+    /// 兵升变
+    pub fn pawn_promote(&mut self, name: char) -> Result<HashMap<String, Square>, String> {
+        let b = self.step.last().unwrap();
+        let t = b.pawn_promote(name)?;
+        let tt = t.to_view_map();
+        self.step.push(t);
+        Ok(tt)
     }
 }

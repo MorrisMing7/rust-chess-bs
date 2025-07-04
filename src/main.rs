@@ -72,17 +72,30 @@ async fn move_piece(path_v: web::Path<(i32, String, String)>, board_data: web::D
     if let Some(mut board) = board_data.get_mut(&id) {
         match board.value_mut().move_p(from_p, to_p) {
             Ok(t) => return web::Json(BaseResp::new(t)),
+            Err(e) => return web::Json(BaseResp::error("400".to_string(), e)),
+        };
+    } else {
+        return web::Json(BaseResp::error("400".to_string(), "无此对局".to_string()));
+    }
+}
+
+#[post("/game/pawnPromote/{id}/{name}")]
+async fn piece_pawn_promote(path_v: web::Path<(i32, char)>, board_data: web::Data<ChessGames>) -> impl Responder {
+    let (id, name) = path_v.into_inner();
+    println!("Game move: {}", id);
+    if let Some(mut board) = board_data.get_mut(&id) {
+        match board.value_mut().pawn_promote(name) {
+            Ok(t) => return web::Json(BaseResp::new(t)),
             Err(_) => todo!(),
         };
     } else {
-        board_data.insert(id, ChessGame::new());
         return web::Json(BaseResp::error("400".to_string(), "无此对局".to_string()));
     }
 }
 
 #[actix_web::main]
 async fn main() -> std::io::Result<()> {
-    println!("app running");
+    println!("app running 21211");
     let board_data: ChessGames = Arc::new(DashMap::new());
     HttpServer::new(move || {
         App::new()
@@ -92,6 +105,7 @@ async fn main() -> std::io::Result<()> {
             .service(get_game_board_info)
             .service(move_piece)
             .service(avaible_move)
+            .service(piece_pawn_promote)
     })
     .bind("127.0.0.1:21211")?
     .run()

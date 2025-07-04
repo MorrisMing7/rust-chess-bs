@@ -175,7 +175,7 @@
     function choose2Promote(data){
         let s = data.innerText;
         console.log(s,s.charCodeAt(0));
-        httpProcess(baseUrl+ "/game/"+gameId+"/pawnPromote/"+s,"POST",undefined,(data)=>{
+        httpProcess(`/game/pawnPromote/${gameId}/${s}`,"POST",undefined,(data)=>{
             paintChessInfo(data);
         });
         let t = document.getElementById("pawnPromote");
